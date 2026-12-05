@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fdfcf9" />
+    <meta name="description" content="A minimal weekly planner & to-do list that feels like pen and paper. One single file — host it free anywhere." />
+    <link rel="icon" href="data:," />
+    <link rel="apple-touch-icon" href="data:," />
+    <title>Weekly Planner</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #fdfcf9;
+        --paper-2: #f6f3ec;
+        --ink: #2e2c28;
+        --ink-soft: #6f6a5f;
+        --ink-faint: #a49c8d;
+        --line: #e9e4d8;
+        --line-soft: #f0ebdf;
+        --accent: #3d8bfd;
+        --accent-soft: #e3efff;
+        --danger: #d9534a;
+        --card: #ffffff;
+        --shadow: 0 12px 40px rgba(60, 52, 30, 0.16);
+        --radius: 14px;
+        --c-yellow: #fdf0b8;
+        --c-green: #d5efc2;
+        --c-blue: #cfe4fd;
+        --c-pink: #fbdce8;
+        --c-purple: #e6dcfb;
+        --c-orange: #fde3c2;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --paper: #1d1c19;
+          --paper-2: #24231f;
+          --ink: #ece7db;
+          --ink-soft: #b3ac9c;
+          --ink-faint: #7d7668;
+          --line: #38362f;
+          --line-soft: #2c2b26;
+          --accent: #6aa8ff;
+          --accent-soft: #26374f;
+          --danger: #ff7a6e;
+          --card: #26251f;
+          --shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+          --c-yellow: #57491c;
+          --c-green: #37511f;
+          --c-blue: #274a75;
+          --c-pink: #5c2f42;
+          --c-purple: #453364;
+          --c-orange: #5f3d1c;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      button, input, select, textarea { font: inherit; color: inherit; }
+      button { cursor: pointer; background: none; border: none; padding: 0; }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+      /* ---------- Toolbar ---------- */
+      .toolbar {
+        display: flex; align-items: center; gap: 6px;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--paper);
+        flex-wrap: wrap;
+      }
+      .week-nav { display: flex; align-items: center; gap: 2px; }
+      .icon-btn {
+        min-width: 40px; min-height: 40px;
+        display: inline-flex; align-items: center; justify-content: center;
+        border-radius: 10px; color: var(--ink-soft); font-size: 20px; line-height: 1;
+      }
+      .icon-btn:hover { background: var(--paper-2); color: var(--ink); }
+      .week-title { font-weight: 800; font-size: 17px; padding: 0 6px; white-space: nowrap; }
+      .week-title small { display: block; font-size: 11.5px; font-weight: 700; color: var(--ink-faint); letter-spacing: .02em; }
+      .today-btn {
+        min-height: 40px; padding: 0 14px; border-radius: 999px;
+        border: 1.5px solid var(--line); font-weight: 800; font-size: 13.5px; color: var(--ink-soft);
+      }
+      .today-btn:hover { border-color: var(--accent); color: var(--accent); }
+      .toolbar-spacer { flex: 1; }
+      .view-toggle { display: flex; background: var(--paper-2); border-radius: 999px; padding: 3px; }
+      .view-toggle button {
+        min-height: 36px; padding: 0 16px; border-radius: 999px;
+        font-weight: 800; font-size: 13.5px; color: var(--ink-soft);
+      }
+      .view-toggle button.active { background: var(--card); color: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,.12); }
+      .menu-wrap { position: relative; }
+      .menu {
+        position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
+        background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+        box-shadow: var(--shadow); min-width: 250px; padding: 6px; display: none;
+      }
+      .menu.open { display: block; }
+      .menu button, .menu label {
+        display: flex; align-items: center; gap: 10px; width: 100%;
+        min-height: 44px; padding: 8px 12px; border-radius: 9px;
+        font-weight: 700; font-size: 14.5px; text-align: left; cursor: pointer;
+      }
+      .menu button:hover, .menu label:hover { background: var(--paper-2); }
+      .menu .menu-note { padding: 8px 12px 6px; font-size: 12.5px; color: var(--ink-faint); font-weight: 600; line-height: 1.45; }
+
+      /* ---------- Search ---------- */
+      .searchbar {
+        display: none; align-items: center; gap: 8px;
+        padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--paper-2);
+      }
+      .searchbar.open { display: flex; }
+      .searchbar input {
+        flex: 1; min-height: 42px; border: 1.5px solid var(--line); border-radius: 10px;
+        padding: 0 14px; background: var(--card); font-size: 15px; font-weight: 600;
+      }
+      .search-results { display: none; max-height: 46vh; overflow: auto; border-bottom: 1px solid var(--line); background: var(--paper); }
+      .search-results.open { display: block; }
+      .search-result {
+        display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+        min-height: 48px; padding: 8px 16px; border-bottom: 1px solid var(--line-soft); font-weight: 600;
+      }
+      .search-result:hover { background: var(--paper-2); }
+      .search-result .sr-date { margin-left: auto; font-size: 12.5px; color: var(--ink-faint); font-weight: 700; white-space: nowrap; }
+      .search-empty { padding: 16px; color: var(--ink-faint); font-weight: 600; font-size: 14px; }
+
+      /* ---------- Week grid ---------- */
+      .planner { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+      .week-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; }
+      .week-grid {
+        display: grid; grid-template-columns: repeat(7, 1fr) 1.35fr;
+        min-height: 100%;
+      }
+      .day-col {
+        border-right: 1px solid var(--line);
+        padding: 10px 8px 26px;
+        display: flex; flex-direction: column; gap: 5px;
+        background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 35px, var(--line-soft) 35px, var(--line-soft) 36px);
+        background-position: 0 64px;
+      }
+      .day-col:last-child { border-right: none; }
+      .day-col.drag-over { background-color: var(--accent-soft); }
+      .day-head { display: flex; align-items: baseline; gap: 6px; padding: 2px 4px 8px; min-height: 34px; }
+      .day-name { font-size: 12px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-soft); }
+      .day-num { font-size: 19px; font-weight: 800; }
+      .day-col.today .day-name, .day-col.today .day-num { color: var(--accent); }
+      .day-col.today .day-num {
+        background: var(--accent); color: #fff; border-radius: 50%;
+        width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px;
+      }
+      .day-col.someday { background-color: var(--paper-2); }
+      .day-col.someday .day-name { color: var(--ink-soft); font-size: 13px; letter-spacing: .04em; }
+      .day-col.past .day-name, .day-col.past .day-num { color: var(--ink-faint); }
+
+      /* ---------- Tasks ---------- */
+      .task {
+        display: flex; align-items: flex-start; gap: 7px;
+        padding: 6px 7px; border-radius: 9px; cursor: pointer;
+        font-size: 14.5px; font-weight: 600; line-height: 1.35;
+        user-select: none; -webkit-user-select: none;
+      }
+      .task:hover { background: var(--paper-2); }
+      .task.dragging { opacity: .4; }
+      .task[data-color="yellow"] { background: var(--c-yellow); }
+      .task[data-color="green"] { background: var(--c-green); }
+      .task[data-color="blue"] { background: var(--c-blue); }
+      .task[data-color="pink"] { background: var(--c-pink); }
+      .task[data-color="purple"] { background: var(--c-purple); }
+      .task[data-color="orange"] { background: var(--c-orange); }
+      .task .check {
+        flex: none; width: 21px; height: 21px; margin-top: 1px;
+        border: 2px solid var(--ink-faint); border-radius: 50%;
+        display: inline-flex; align-items: center; justify-content: center;
+        color: transparent; font-size: 12px; font-weight: 900;
+        min-width: 21px; min-height: 21px; padding: 0;
+      }
+      .task .check:hover { border-color: var(--accent); }
+      .task.done .check { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .task .task-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .task.done .task-text { text-decoration: line-through; color: var(--ink-faint); }
+      .task-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11.5px; font-weight: 700; color: var(--ink-soft); margin-top: 2px; }
+      .task[data-color] .task-meta { color: inherit; opacity: .65; }
+      .add-row { margin-top: 2px; }
+      .add-btn {
+        display: flex; align-items: center; gap: 6px; width: 100%;
+        min-height: 36px; padding: 4px 7px; border-radius: 9px;
+        color: var(--ink-faint); font-weight: 700; font-size: 14px; text-align: left;
+      }
+      .add-btn:hover { color: var(--accent); background: var(--paper-2); }
+      .add-input {
+        width: 100%; min-height: 38px; border: none; background: transparent;
+        border-bottom: 2px solid var(--accent); padding: 4px 7px;
+        font-size: 14.5px; font-weight: 600; display: none;
+      }
+      .add-input.open { display: block; }
+
+      /* ---------- Mobile day tabs ---------- */
+      .day-tabs { display: none; }
+      @media (max-width: 900px) {
+        .week-grid { grid-template-columns: 1fr; }
+        .day-col { display: none; border-right: none; min-height: 60vh; }
+        .day-col.mobile-active { display: flex; }
+        .day-tabs {
+          display: flex; gap: 2px; padding: 8px 10px 4px; overflow-x: auto;
+          border-bottom: 1px solid var(--line); scrollbar-width: none;
+        }
+        .day-tabs::-webkit-scrollbar { display: none; }
+        .day-tabs button {
+          flex: 1; min-width: 42px; min-height: 48px; border-radius: 11px;
+          display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+          font-weight: 800; font-size: 11px; letter-spacing: .05em; color: var(--ink-soft);
+        }
+        .day-tabs button .tab-num { font-size: 15px; letter-spacing: 0; }
+        .day-tabs button.active { background: var(--accent-soft); color: var(--accent); }
+        .day-tabs button.is-today .tab-num { color: var(--accent); }
+        .week-title { font-size: 15px; }
+      }
+
+      /* ---------- Month view ---------- */
+      .month-view { display: none; flex: 1; overflow-y: auto; padding: 14px; }
+      .month-view.open { display: block; }
+      .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; max-width: 900px; margin: 0 auto; }
+      .month-dow { text-align: center; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); padding: 4px 0; }
+      .month-cell {
+        min-height: 86px; border: 1px solid var(--line); border-radius: 11px; padding: 6px 8px;
+        text-align: left; background: var(--card); display: flex; flex-direction: column; gap: 3px;
+      }
+      .month-cell:hover { border-color: var(--accent); }
+      .month-cell.other { opacity: .38; }
+      .month-cell .m-num { font-weight: 800; font-size: 13.5px; }
+      .month-cell.today .m-num { color: var(--accent); }
+      .month-cell .m-task { font-size: 11px; font-weight: 700; border-radius: 5px; padding: 1px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--paper-2); }
+      .month-cell .m-task.done { text-decoration: line-through; color: var(--ink-faint); }
+      .month-cell .m-more { font-size: 10.5px; color: var(--ink-faint); font-weight: 700; }
+      @media (max-width: 640px) { .month-cell { min-height: 62px; padding: 4px 5px; } .month-cell .m-task { display: none; } .month-cell .m-dots { display: flex; gap: 3px; flex-wrap: wrap; } .month-cell .m-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); } }
+      .month-cell .m-dots { display: none; }
+
+      /* ---------- Editor sheet ---------- */
+      .overlay {
+        position: fixed; inset: 0; background: rgba(30, 26, 18, .42);
+        display: none; align-items: flex-end; justify-content: center; z-index: 100;
+      }
+      .overlay.open { display: flex; }
+      .sheet {
+        background: var(--paper); width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto;
+        border-radius: 20px 20px 0 0; padding: 18px 18px 26px; box-shadow: var(--shadow);
+      }
+      @media (min-width: 700px) { .overlay { align-items: center; } .sheet { border-radius: 20px; } }
+      .sheet-grip { width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 14px; }
+      @media (min-width: 700px) { .sheet-grip { display: none; } }
+      .sheet textarea.task-edit {
+        width: 100%; border: none; background: transparent; resize: none;
+        font-size: 19px; font-weight: 700; line-height: 1.35; padding: 2px 0 10px;
+        border-bottom: 1px solid var(--line); min-height: 44px;
+      }
+      .field { margin-top: 16px; }
+      .field > .field-label { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 8px; }
+      .field-row { display: flex; gap: 8px; flex-wrap: wrap; }
+      .field input[type="date"], .field input[type="time"], .field select {
+        min-height: 44px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 12px;
+        background: var(--card); font-weight: 700; font-size: 14.5px;
+      }
+      .chip-toggle {
+        min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line);
+        font-weight: 800; font-size: 14px; color: var(--ink-soft);
+      }
+      .chip-toggle.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+      .swatches { display: flex; gap: 9px; flex-wrap: wrap; }
+      .swatch {
+        width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line);
+        display: inline-flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; color: var(--ink-soft);
+      }
+      .swatch.selected { border-color: var(--ink); transform: scale(1.08); }
+      .swatch[data-color="none"] { background: var(--card); }
+      .swatch[data-color="yellow"] { background: var(--c-yellow); }
+      .swatch[data-color="green"] { background: var(--c-green); }
+      .swatch[data-color="blue"] { background: var(--c-blue); }
+      .swatch[data-color="pink"] { background: var(--c-pink); }
+      .swatch[data-color="purple"] { background: var(--c-purple); }
+      .swatch[data-color="orange"] { background: var(--c-orange); }
+      .subtask-row { display: flex; align-items: center; gap: 9px; min-height: 42px; }
+      .subtask-row .sub-check {
+        flex: none; width: 22px; height: 22px; min-width: 22px; min-height: 22px; border-radius: 7px;
+        border: 2px solid var(--ink-faint); color: transparent; font-size: 12px; font-weight: 900;
+        display: inline-flex; align-items: center; justify-content: center; padding: 0;
+      }
+      .subtask-row.done .sub-check { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .subtask-row .sub-text { flex: 1; font-weight: 600; font-size: 15px; }
+      .subtask-row.done .sub-text { text-decoration: line-through; color: var(--ink-faint); }
+      .subtask-row .sub-del { min-width: 36px; min-height: 36px; color: var(--ink-faint); font-size: 17px; border-radius: 8px; }
+      .sub-add { display: flex; gap: 8px; margin-top: 6px; }
+      .sub-add input {
+        flex: 1; min-height: 42px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 12px;
+        background: var(--card); font-weight: 600; font-size: 14.5px;
+      }
+      .sub-add button { min-height: 42px; padding: 0 16px; border-radius: 10px; background: var(--paper-2); font-weight: 800; font-size: 14px; }
+      .notes-area {
+        width: 100%; min-height: 74px; border: 1.5px solid var(--line); border-radius: 10px;
+        padding: 10px 12px; background: var(--card); font-weight: 600; font-size: 14.5px; resize: vertical;
+      }
+      .sheet-actions { display: flex; gap: 8px; margin-top: 24px; }
+      .btn-danger {
+        min-height: 48px; padding: 0 18px; border-radius: 12px; color: var(--danger);
+        border: 1.5px solid var(--line); font-weight: 800; font-size: 15px;
+      }
+      .btn-primary {
+        flex: 1; min-height: 48px; border-radius: 12px; background: var(--accent); color: #fff;
+        font-weight: 800; font-size: 15.5px;
+      }
+      .btn-primary:hover { filter: brightness(1.07); }
+
+      /* ---------- Guide ---------- */
+      .guide { display: none; flex: 1; overflow-y: auto; padding: 22px 16px 60px; }
+      .guide.open { display: block; }
+      .guide-inner { max-width: 680px; margin: 0 auto; }
+      .guide h1 { font-size: 26px; font-weight: 800; margin: 0 0 6px; line-height: 1.25; }
+      .guide .lede { color: var(--ink-soft); font-weight: 600; font-size: 15.5px; line-height: 1.55; margin: 0 0 22px; }
+      .guide h2 { font-size: 18px; font-weight: 800; margin: 30px 0 8px; }
+      .guide p, .guide li { font-size: 15px; line-height: 1.6; font-weight: 600; color: var(--ink-soft); }
+      .guide ol, .guide ul { padding-left: 22px; margin: 6px 0; }
+      .guide li { margin-bottom: 5px; }
+      .guide b, .guide strong { color: var(--ink); }
+      .guide code {
+        background: var(--paper-2); border: 1px solid var(--line); border-radius: 6px;
+        padding: 1px 7px; font-family: ui-monospace, Menlo, monospace; font-size: 13.5px; color: var(--ink);
+      }
+      .guide .option-card {
+        border: 1.5px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin: 12px 0; background: var(--card);
+      }
+      .guide .option-card h3 { margin: 0 0 4px; font-size: 16px; font-weight: 800; }
+      .guide .option-card .tag {
+        display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+        background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 3px 10px; margin-bottom: 8px;
+      }
+      .guide .big-download {
+        display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+        min-height: 54px; border-radius: 13px; background: var(--accent); color: #fff;
+        font-weight: 800; font-size: 16.5px; margin: 14px 0 4px;
+      }
+      .guide .warn {
+        border: 1.5px solid var(--c-orange); background: var(--paper-2); border-radius: var(--radius);
+        padding: 14px 18px; margin: 18px 0;
+      }
+      .guide .warn p { margin: 0; }
+      .guide .back-btn {
+        min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--line);
+        font-weight: 800; font-size: 14.5px; margin-bottom: 18px;
+      }
+
+      .toast {
+        position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px);
+        background: var(--ink); color: var(--paper); font-weight: 700; font-size: 14px;
+        padding: 11px 20px; border-radius: 999px; opacity: 0; pointer-events: none; transition: .25s; z-index: 200;
+        max-width: 88vw; text-align: center;
+      }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+      @media print {
+        .toolbar, .day-tabs, .searchbar, .menu, .add-row { display: none !important; }
+        body { overflow: visible; }
+        .week-grid { grid-template-columns: repeat(7, 1fr) 1.35fr !important; }
+        .day-col { display: flex !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="week-nav">
+        <button class="icon-btn" id="prevBtn" aria-label="Previous week">‹</button>
+        <div class="week-title"><span id="weekTitle">Week</span><small id="weekSub"></small></div>
+        <button class="icon-btn" id="nextBtn" aria-label="Next week">›</button>
+      </div>
+      <button class="today-btn" id="todayBtn">Today</button>
+      <button class="today-btn" id="guideBtn" style="border-color: var(--accent); color: var(--accent);">🌐 Free hosting setup</button>
+      <div class="toolbar-spacer"></div>
+      <div class="view-toggle" role="group" aria-label="View">
+        <button id="weekViewBtn" class="active">Week</button>
+        <button id="monthViewBtn">Month</button>
+      </div>
+      <button class="icon-btn" id="searchBtn" aria-label="Search tasks" title="Search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      </button>
+      <div class="menu-wrap">
+        <button class="icon-btn" id="menuBtn" aria-label="Menu" aria-haspopup="true">⋯</button>
+        <div class="menu" id="menu">
+          <button id="menuGuide">🌐&ensp;Free hosting setup guide</button>
+          <button id="menuDownload">⬇&ensp;Download this planner (.html)</button>
+          <button id="menuExport">📤&ensp;Export tasks (backup)</button>
+          <label for="importFile">📥&ensp;Import tasks<input type="file" id="importFile" accept=".json,application/json" hidden /></label>
+          <div class="menu-note">Tasks save in this browser only — on this device. Export a backup now and then so you never lose them.</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="searchbar" id="searchbar">
+      <input type="search" id="searchInput" placeholder="Search tasks…" autocomplete="off" />
+      <button class="icon-btn" id="searchClose" aria-label="Close search">✕</button>
+    </div>
+    <div class="search-results" id="searchResults"></div>
+
+    <nav class="day-tabs" id="dayTabs" aria-label="Days"></nav>
+
+    <main class="planner" id="plannerMain">
+      <div class="week-scroll" id="weekScroll">
+        <div class="week-grid" id="weekGrid"></div>
+      </div>
+      <div class="month-view" id="monthView"><div class="month-grid" id="monthGrid"></div></div>
+    </main>
+
+    <section class="guide" id="guide">
+      <div class="guide-inner">
+        <button class="back-btn" id="guideBack">← Back to planner</button>
+        <h1>Free te nijer website hishebe setup koro</h1>
+        <p class="lede">Domain kena lagbe na. Ei planner ta <b>ekta matro HTML file</b> — file ta free hosting e tullei tumi ekta free URL pabe (jemon <code>al-planner.netlify.app</code>), ar shei URL phone er home screen e add kore dile app er moto 1 tap ei khulbe, Muse khola lagbe na.</p>
+
+        <h2>Step 1 — File ta download koro</h2>
+        <p>Nicher button e tap korlei puro planner ta ekta file hishebe download hobe (<code>weekly-planner.html</code>). Etai tomar website — er baire ar kichu lagbe na.</p>
+        <button class="big-download" id="guideDownload">⬇&ensp;Download weekly-planner.html</button>
+
+        <h2>Step 2 — Free hosting e file ta tolo (jekono ekta)</h2>
+
+        <div class="option-card">
+          <span class="tag">Sobcheye easy</span>
+          <h3>Option A — Netlify Drop</h3>
+          <ol>
+            <li>Browser e jao: <code>app.netlify.com/drop</code> (free account khulte hobe, 1 minute)</li>
+            <li>Download kora <code>weekly-planner.html</code> file ta page er box e drag kore chere dao — ba tap kore select koro</li>
+            <li>Shesh! Sathe sathe ekta free URL pabe, jemon <code>random-name-123.netlify.app</code></li>
+            <li>Chaile Site settings → Site name change kore nao, jemon <code>al-planner.netlify.app</code> (naam free thakle pabe)</li>
+          </ol>
+        </div>
+
+        <div class="option-card">
+          <h3>Option B — Vercel</h3>
+          <ol>
+            <li><code>vercel.com</code> e free account kholo</li>
+            <li>Dashboard → Add New → Project → file ta upload koro (ba ekta folder e rekhe folder ta drag koro)</li>
+            <li>Deploy dile free URL pabe: <code>al-planner.vercel.app</code></li>
+          </ol>
+        </div>
+
+        <div class="option-card">
+          <h3>Option C — GitHub Pages</h3>
+          <ol>
+            <li><code>github.com</code> e free account → New repository, naam dao jemon <code>planner</code> (Public rakho)</li>
+            <li>File ta upload koro, kintu naam change kore <code>index.html</code> rakho</li>
+            <li>Repo → Settings → Pages → Source: <b>Deploy from a branch</b>, branch <code>main</code> select kore Save</li>
+            <li>2–3 minute por URL ready: <code>tomar-username.github.io/planner</code></li>
+          </ol>
+        </div>
+
+        <h2>Step 3 — Phone e app er moto icon boshao</h2>
+        <ul>
+          <li><b>Android (Chrome):</b> URL ta kholo → upore <b>⋮</b> menu → <b>“Add to Home screen”</b> → Add. Home screen e icon chole ashbe.</li>
+          <li><b>iPhone (Safari):</b> URL ta kholo → niche <b>Share</b> button → <b>“Add to Home Screen”</b> → Add.</li>
+        </ul>
+        <p>Erpor home screen er icon e tap korlei planner khulbe — browser er address bar o dekhabe na, puropuri app er moto feel hobe.</p>
+
+        <div class="warn">
+          <p><b>⚠ Data niye ekta kotha:</b> Ei standalone version e task gula <b>oi browser ei save thake</b> (local storage) — server nai, tai phone ar laptop e data alada thakbe, sync hobe na. Browser er data clear korle task chole jete pare. Tai majhe majhe planner er <b>⋯ menu → Export tasks</b> diye backup file rekhe dio — lagle Import kore ferot ana jabe.</p>
+        </div>
+
+        <h2>File ta update korte chaile</h2>
+        <p>Planner e kono change ashle notun file ta download kore hosting e abar upload/replace kore dilei hobe — URL ek-i thakbe. Netlify te: Site → Deploys → file ta abar drag koro.</p>
+      </div>
+    </section>
+
+    <div class="overlay" id="overlay">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Edit task">
+        <div class="sheet-grip"></div>
+        <textarea class="task-edit" id="editText" rows="2" placeholder="Task name"></textarea>
+
+        <div class="field">
+          <div class="field-label">Day</div>
+          <div class="field-row">
+            <input type="date" id="editDate" />
+            <button class="chip-toggle" id="editSomeday">Someday</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">Time &amp; repeat</div>
+          <div class="field-row">
+            <input type="time" id="editTime" />
+            <select id="editRepeat" aria-label="Repeat">
+              <option value="none">Doesn't repeat</option>
+              <option value="daily">Repeats daily</option>
+              <option value="weekly">Repeats weekly</option>
+              <option value="monthly">Repeats monthly</option>
+              <option value="yearly">Repeats yearly</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">Highlight color</div>
+          <div class="swatches" id="swatches">
+            <button class="swatch" data-color="none" aria-label="No color">✕</button>
+            <button class="swatch" data-color="yellow" aria-label="Yellow"></button>
+            <button class="swatch" data-color="green" aria-label="Green"></button>
+            <button class="swatch" data-color="blue" aria-label="Blue"></button>
+            <button class="swatch" data-color="pink" aria-label="Pink"></button>
+            <button class="swatch" data-color="purple" aria-label="Purple"></button>
+            <button class="swatch" data-color="orange" aria-label="Orange"></button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">Subtasks</div>
+          <div id="subtaskList"></div>
+          <div class="sub-add">
+            <input type="text" id="subInput" placeholder="Add a subtask…" />
+            <button id="subAddBtn">Add</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">Notes</div>
+          <textarea class="notes-area" id="editNotes" placeholder="Add notes, links, details…"></textarea>
+        </div>
+
+        <div class="sheet-actions">
+          <button class="btn-danger" id="deleteBtn">Delete</button>
+          <button class="btn-primary" id="saveBtn">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      (function () {
+        "use strict";
+        var STORE_KEY = "weeklyPlannerStandalone.v1";
+        var DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+        var MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+        /* ---------- date utils ---------- */
+        function pad(n) { return (n < 10 ? "0" : "") + n; }
+        function fmt(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+        function parse(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+        function todayStr() { return fmt(new Date()); }
+        function addDays(d, n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
+        function startOfWeek(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); var dow = (x.getDay() + 6) % 7; x.setDate(x.getDate() - dow); return x; }
+        function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+        function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+        /* ---------- state ---------- */
+        var tasks = [];
+        var view = "week"; // 'week' | 'month' | 'guide'
+        var anchor = startOfWeek(new Date()); // Monday of displayed week / month anchor
+        var mobileDay = (new Date().getDay() + 6) % 7; // 0=Mon..6=Sun, 7=Someday
+        var editingId = null;
+        var editColor = "none";
+        var editSomeday = false;
+
+        function save() {
+          try { localStorage.setItem(STORE_KEY, JSON.stringify(tasks)); } catch (e) {}
+        }
+        function load() {
+          try {
+            var raw = localStorage.getItem(STORE_KEY);
+            if (raw) { tasks = JSON.parse(raw) || []; return true; }
+          } catch (e) {}
+          return false;
+        }
+        function seed() {
+          var t = todayStr();
+          var mk = function (text, date, color, subs) {
+            return { id: uid() + Math.random().toString(36).slice(2, 5), text: text, date: date, time: "", color: color || "none", notes: "", repeat: "none", done: false, subtasks: subs || [], createdAt: Date.now() };
+          };
+          tasks = [
+            mk("Mark me complete — tap the circle", t, "green"),
+            mk("Tap me to edit: color, time, subtasks, notes", t, "yellow"),
+            mk("Drag me to another day (desktop)", t, "blue"),
+            mk("I roll over to tomorrow if you leave me unchecked", fmt(addDays(new Date(), -1)), "pink"),
+            mk("Someday — no date, no pressure", null, "purple")
+          ];
+          save();
+        }
+        function rollOver() {
+          var t = todayStr(), changed = false;
+          tasks.forEach(function (task) {
+            if (!task.done && task.date && task.date < t) { task.date = t; changed = true; }
+          });
+          if (changed) save();
+        }
+        function nextRepeatDate(task) {
+          var d = parse(task.date);
+          if (task.repeat === "daily") d = addDays(d, 1);
+          else if (task.repeat === "weekly") d = addDays(d, 7);
+          else if (task.repeat === "monthly") d = new Date(d.getFullYear(), d.getMonth() + 1, d.getDate());
+          else if (task.repeat === "yearly") d = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate());
+          return fmt(d);
+        }
+
+        /* ---------- DOM refs ---------- */
+        var $ = function (id) { return document.getElementById(id); };
+        var weekGrid = $("weekGrid"), monthGrid = $("monthGrid"), monthView = $("monthView"),
+            weekScroll = $("weekScroll"), dayTabs = $("dayTabs"), guideEl = $("guide"),
+            plannerMain = $("plannerMain"), weekTitle = $("weekTitle"), weekSub = $("weekSub");
+
+        function toast(msg) {
+          var el = $("toast"); el.textContent = msg; el.classList.add("show");
+          clearTimeout(el._t); el._t = setTimeout(function () { el.classList.remove("show"); }, 2600);
+        }
+
+        /* ---------- rendering: week ---------- */
+        function weekDates() {
+          var out = [];
+          for (var i = 0; i < 7; i++) out.push(addDays(anchor, i));
+          return out;
+        }
+        function tasksFor(dateStr) {
+          return tasks.filter(function (t) { return t.date === dateStr; })
+                      .sort(function (a, b) { return (a.done - b.done) || ((a.time || "99") < (b.time || "99") ? -1 : 1) || (a.createdAt - b.createdAt); });
+        }
+        function somedayTasks() {
+          return tasks.filter(function (t) { return !t.date; })
+                      .sort(function (a, b) { return (a.done - b.done) || (a.createdAt - b.createdAt); });
+        }
+        function taskHTML(task) {
+          var subs = task.subtasks || [];
+          var subsDone = subs.filter(function (s) { return s.done; }).length;
+          var meta = "";
+          if (task.time) meta += "<span>🕐 " + esc(task.time) + "</span>";
+          if (task.repeat && task.repeat !== "none") meta += "<span>↻ " + esc(task.repeat) + "</span>";
+          if (subs.length) meta += "<span>☰ " + subsDone + "/" + subs.length + "</span>";
+          if (task.notes) meta += "<span>✎ note</span>";
+          return '<div class="task' + (task.done ? " done" : "") + '" draggable="true" data-id="' + task.id + '" data-color="' + esc(task.color || "none") + '">' +
+            '<button class="check" data-act="toggle" aria-label="Mark complete">✓</button>' +
+            '<div class="task-body"><span class="task-text">' + esc(task.text) + "</span>" +
+            (meta ? '<div class="task-meta">' + meta + "</div>" : "") + "</div></div>";
+        }
+        function colHTML(dateStr, list, opts) {
+          var items = list.map(taskHTML).join("");
+          return '<div class="day-col' + (opts.cls || "") + (mobileDay === opts.idx ? " mobile-active" : "") + '" data-date="' + (dateStr || "") + '" data-idx="' + opts.idx + '">' +
+            '<div class="day-head">' + opts.head + "</div>" + items +
+            '<div class="add-row"><button class="add-btn" data-act="add">＋ Add task</button>' +
+            '<input class="add-input" type="text" placeholder="Type task, press Enter" /></div></div>';
+        }
+        function renderWeek() {
+          var dates = weekDates(), t = todayStr(), html = "";
+          dates.forEach(function (d, i) {
+            var ds = fmt(d), isToday = ds === t, isPast = ds < t;
+            var head = '<span class="day-name">' + DAY_NAMES[i] + '</span><span class="day-num">' + d.getDate() + "</span>";
+            html += colHTML(ds, tasksFor(ds), { idx: i, cls: (isToday ? " today" : "") + (isPast ? " past" : ""), head: head });
+          });
+          html += colHTML(null, somedayTasks(), { idx: 7, cls: " someday", head: '<span class="day-name">Someday</span>' });
+          weekGrid.innerHTML = html;
+          var first = dates[0], last = dates[6];
+          weekTitle.textContent = first.getDate() + " " + MONTH_NAMES[first.getMonth()].slice(0, 3) + " – " + last.getDate() + " " + MONTH_NAMES[last.getMonth()].slice(0, 3);
+          weekSub.textContent = MONTH_NAMES[first.getMonth()] + " " + first.getFullYear() + (fmt(anchor) === fmt(startOfWeek(new Date())) ? " · This week" : "");
+          renderTabs(dates);
+          bindWeekEvents();
+        }
+        function renderTabs(dates) {
+          var t = todayStr(), html = "";
+          dates.forEach(function (d, i) {
+            html += '<button data-day="' + i + '" class="' + (mobileDay === i ? "active" : "") + (fmt(d) === t ? " is-today" : "") + '">' + DAY_NAMES[i] + '<span class="tab-num">' + d.getDate() + "</span></button>";
+          });
+          html += '<button data-day="7" class="' + (mobileDay === 7 ? "active" : "") + '">Some<span class="tab-num">∞</span></button>';
+          dayTabs.innerHTML = html;
+          Array.prototype.forEach.call(dayTabs.querySelectorAll("button"), function (b) {
+            b.addEventListener("click", function () { mobileDay = +b.getAttribute("data-day"); renderWeek(); });
+          });
+        }
+
+        /* ---------- rendering: month ---------- */
+        function renderMonth() {
+          var y = anchor.getFullYear(), m = anchor.getMonth();
+          weekTitle.textContent = MONTH_NAMES[m] + " " + y;
+          weekSub.textContent = "Tap a day to open it";
+          var first = new Date(y, m, 1);
+          var gridStart = startOfWeek(first);
+          var html = "";
+          DAY_NAMES.forEach(function (n) { html += '<div class="month-dow">' + n + "</div>"; });
+          var t = todayStr();
+          for (var i = 0; i < 42; i++) {
+            var d = addDays(gridStart, i), ds = fmt(d);
+            var list = tasksFor(ds);
+            var shown = list.slice(0, 3).map(function (task) {
+              return '<span class="m-task' + (task.done ? " done" : "") + '"' + (task.color && task.color !== "none" ? ' style="background:var(--c-' + task.color + ')"' : "") + ">" + esc(task.text) + "</span>";
+            }).join("");
+            var dots = list.slice(0, 6).map(function () { return '<span class="m-dot"></span>'; }).join("");
+            html += '<button class="month-cell' + (d.getMonth() !== m ? " other" : "") + (ds === t ? " today" : "") + '" data-date="' + ds + '">' +
+              '<span class="m-num">' + d.getDate() + "</span>" + shown +
+              (list.length > 3 ? '<span class="m-more">+' + (list.length - 3) + " more</span>" : "") +
+              '<span class="m-dots">' + dots + "</span></button>";
+          }
+          monthGrid.innerHTML = html;
+          Array.prototype.forEach.call(monthGrid.querySelectorAll(".month-cell"), function (c) {
+            c.addEventListener("click", function () {
+              var d = parse(c.getAttribute("data-date"));
+              anchor = startOfWeek(d); mobileDay = (d.getDay() + 6) % 7;
+              setView("week");
+            });
+          });
+        }
+
+        function setView(v) {
+          view = v;
+          $("weekViewBtn").classList.toggle("active", v === "week");
+          $("monthViewBtn").classList.toggle("active", v === "month");
+          guideEl.classList.toggle("open", v === "guide");
+          plannerMain.style.display = v === "guide" ? "none" : "";
+          dayTabs.style.display = v === "week" ? "" : "none";
+          if (v === "week") { monthView.classList.remove("open"); weekScroll.style.display = ""; renderWeek(); }
+          if (v === "month") { monthView.classList.add("open"); weekScroll.style.display = "none"; renderMonth(); }
+        }
+
+        /* ---------- week interactions ---------- */
+        function bindWeekEvents() {
+          Array.prototype.forEach.call(weekGrid.querySelectorAll(".day-col"), function (col) {
+            var dateStr = col.getAttribute("data-date") || null;
+            var input = col.querySelector(".add-input");
+            col.querySelector('[data-act="add"]').addEventListener("click", function () {
+              input.classList.add("open"); input.focus();
+            });
+            col.addEventListener("click", function (e) {
+              if (e.target === col) { input.classList.add("open"); input.focus(); }
+            });
+            input.addEventListener("keydown", function (e) {
+              if (e.key === "Enter") {
+                var text = input.value.trim();
+                if (text) { addTask(text, dateStr); input.value = ""; renderCurrent(); }
+              } else if (e.key === "Escape") { input.classList.remove("open"); input.value = ""; }
+            });
+            input.addEventListener("blur", function () { if (!input.value.trim()) input.classList.remove("open"); });
+            /* drag & drop */
+            col.addEventListener("dragover", function (e) { e.preventDefault(); col.classList.add("drag-over"); });
+            col.addEventListener("dragleave", function () { col.classList.remove("drag-over"); });
+            col.addEventListener("drop", function (e) {
+              e.preventDefault(); col.classList.remove("drag-over");
+              var id = e.dataTransfer.getData("text/plain");
+              var task = findTask(id);
+              if (task) { task.date = dateStr; save(); renderCurrent(); }
+            });
+          });
+          Array.prototype.forEach.call(weekGrid.querySelectorAll(".task"), function (el) {
+            var id = el.getAttribute("data-id");
+            el.addEventListener("dragstart", function (e) { e.dataTransfer.setData("text/plain", id); el.classList.add("dragging"); });
+            el.addEventListener("dragend", function () { el.classList.remove("dragging"); });
+            el.addEventListener("click", function (e) {
+              if (e.target.closest('[data-act="toggle"]')) { toggleTask(id); return; }
+              openEditor(id);
+            });
+          });
+        }
+        function renderCurrent() { if (view === "month") renderMonth(); else renderWeek(); }
+
+        function findTask(id) { for (var i = 0; i < tasks.length; i++) if (tasks[i].id === id) return tasks[i]; return null; }
+        function addTask(text, dateStr) {
+          tasks.push({ id: uid(), text: text, date: dateStr, time: "", color: "none", notes: "", repeat: "none", done: false, subtasks: [], createdAt: Date.now() });
+          save();
+        }
+        function toggleTask(id) {
+          var task = findTask(id); if (!task) return;
+          task.done = !task.done;
+          if (task.done && task.repeat && task.repeat !== "none" && task.date) {
+            var copy = JSON.parse(JSON.stringify(task));
+            copy.id = uid(); copy.done = false; copy.date = nextRepeatDate(task);
+            copy.subtasks = (copy.subtasks || []).map(function (s) { s.done = false; return s; });
+            tasks.push(copy);
+            toast("Done — next one added " + copy.date);
+          }
+          save(); renderCurrent();
+        }
+
+        /* ---------- editor ---------- */
+        var overlay = $("overlay");
+        function openEditor(id) {
+          var task = findTask(id); if (!task) return;
+          editingId = id;
+          editColor = task.color || "none";
+          editSomeday = !task.date;
+          $("editText").value = task.text;
+          $("editDate").value = task.date || todayStr();
+          $("editTime").value = task.time || "";
+          $("editRepeat").value = task.repeat || "none";
+          $("editNotes").value = task.notes || "";
+          syncSomedayUI();
+          syncSwatches();
+          renderSubtasks(task);
+          overlay.classList.add("open");
+        }
+        function closeEditor() { overlay.classList.remove("open"); editingId = null; }
+        function syncSomedayUI() {
+          $("editSomeday").classList.toggle("active", editSomeday);
+          $("editDate").disabled = editSomeday;
+          $("editDate").style.opacity = editSomeday ? ".4" : "1";
+        }
+        function syncSwatches() {
+          Array.prototype.forEach.call($("swatches").querySelectorAll(".swatch"), function (s) {
+            s.classList.toggle("selected", s.getAttribute("data-color") === editColor);
+          });
+        }
+        function renderSubtasks(task) {
+          var list = $("subtaskList");
+          list.innerHTML = (task.subtasks || []).map(function (s) {
+            return '<div class="subtask-row' + (s.done ? " done" : "") + '" data-sid="' + s.id + '">' +
+              '<button class="sub-check" data-sact="toggle">✓</button><span class="sub-text">' + esc(s.text) + '</span>' +
+              '<button class="sub-del" data-sact="del" aria-label="Remove subtask">✕</button></div>';
+          }).join("");
+          Array.prototype.forEach.call(list.querySelectorAll(".subtask-row"), function (row) {
+            var sid = row.getAttribute("data-sid");
+            row.querySelector('[data-sact="toggle"]').addEventListener("click", function () {
+              var s = task.subtasks.filter(function (x) { return x.id === sid; })[0];
+              if (s) { s.done = !s.done; save(); renderSubtasks(task); }
+            });
+            row.querySelector('[data-sact="del"]').addEventListener("click", function () {
+              task.subtasks = task.subtasks.filter(function (x) { return x.id !== sid; });
+              save(); renderSubtasks(task);
+            });
+          });
+        }
+        function addSubtask() {
+          var task = findTask(editingId); if (!task) return;
+          var inp = $("subInput"), text = inp.value.trim(); if (!text) return;
+          task.subtasks = task.subtasks || [];
+          task.subtasks.push({ id: uid(), text: text, done: false });
+          inp.value = ""; save(); renderSubtasks(task);
+        }
+        $("subAddBtn").addEventListener("click", addSubtask);
+        $("subInput").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addSubtask(); } });
+        $("editSomeday").addEventListener("click", function () { editSomeday = !editSomeday; syncSomedayUI(); });
+        Array.prototype.forEach.call($("swatches").querySelectorAll(".swatch"), function (s) {
+          s.addEventListener("click", function () { editColor = s.getAttribute("data-color"); syncSwatches(); });
+        });
+        $("saveBtn").addEventListener("click", function () {
+          var task = findTask(editingId); if (!task) return;
+          var text = $("editText").value.trim();
+          if (!text) { toast("Task name can't be empty"); return; }
+          task.text = text;
+          task.date = editSomeday ? null : ($("editDate").value || todayStr());
+          task.time = $("editTime").value || "";
+          task.repeat = $("editRepeat").value;
+          task.color = editColor;
+          task.notes = $("editNotes").value;
+          save(); closeEditor(); renderCurrent();
+          if (task.date) { var d = parse(task.date); if (fmt(startOfWeek(d)) !== fmt(anchor) && view === "week") { /* stay on current week */ } }
+        });
+        $("deleteBtn").addEventListener("click", function () {
+          tasks = tasks.filter(function (t) { return t.id !== editingId; });
+          save(); closeEditor(); renderCurrent(); toast("Task deleted");
+        });
+        overlay.addEventListener("click", function (e) { if (e.target === overlay) closeEditor(); });
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeEditor(); $("menu").classList.remove("open"); } });
+
+        /* ---------- toolbar ---------- */
+        $("prevBtn").addEventListener("click", function () { anchor = addDays(anchor, view === "month" ? -30 : -7); if (view === "month") anchor = new Date(anchor.getFullYear(), anchor.getMonth(), 1); renderCurrent(); });
+        $("nextBtn").addEventListener("click", function () { anchor = addDays(anchor, view === "month" ? 30 : 7); if (view === "month") anchor = new Date(anchor.getFullYear(), anchor.getMonth(), 1); renderCurrent(); });
+        $("todayBtn").addEventListener("click", function () { anchor = startOfWeek(new Date()); mobileDay = (new Date().getDay() + 6) % 7; setView("week"); });
+        $("weekViewBtn").addEventListener("click", function () { setView("week"); });
+        $("monthViewBtn").addEventListener("click", function () { setView("month"); });
+
+        /* swipe: change day on phone, week on desktop-width */
+        var touchX = null, touchY = null;
+        weekScroll.addEventListener("touchstart", function (e) { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; }, { passive: true });
+        weekScroll.addEventListener("touchend", function (e) {
+          if (touchX === null) return;
+          var dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY;
+          touchX = null;
+          if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx)) return;
+          var dir = dx < 0 ? 1 : -1;
+          if (window.innerWidth <= 900) {
+            var next = mobileDay + dir;
+            if (next > 7) { anchor = addDays(anchor, 7); next = 0; }
+            if (next < 0) { anchor = addDays(anchor, -7); next = 7; }
+            mobileDay = next; renderWeek();
+          } else {
+            anchor = addDays(anchor, dir * 7); renderWeek();
+          }
+        }, { passive: true });
+
+        /* ---------- search ---------- */
+        var searchbar = $("searchbar"), searchResults = $("searchResults"), searchInput = $("searchInput");
+        $("searchBtn").addEventListener("click", function () {
+          var open = searchbar.classList.toggle("open");
+          if (open) { searchInput.focus(); } else { searchResults.classList.remove("open"); }
+        });
+        $("searchClose").addEventListener("click", function () {
+          searchbar.classList.remove("open"); searchResults.classList.remove("open"); searchInput.value = "";
+        });
+        searchInput.addEventListener("input", function () {
+          var q = searchInput.value.trim().toLowerCase();
+          if (!q) { searchResults.classList.remove("open"); searchResults.innerHTML = ""; return; }
+          var hits = tasks.filter(function (t) { return t.text.toLowerCase().indexOf(q) !== -1; })
+            .sort(function (a, b) { return String(a.date || "9999") < String(b.date || "9999") ? -1 : 1; });
+          searchResults.innerHTML = hits.length ? hits.map(function (t) {
+            var label = t.date ? DAY_NAMES[(parse(t.date).getDay() + 6) % 7] + " " + parse(t.date).getDate() + " " + MONTH_NAMES[parse(t.date).getMonth()].slice(0, 3) : "Someday";
+            return '<button class="search-result" data-id="' + t.id + '"><span' + (t.done ? ' style="text-decoration:line-through;color:var(--ink-faint)"' : "") + ">" + esc(t.text) + '</span><span class="sr-date">' + label + "</span></button>";
+          }).join("") : '<div class="search-empty">No tasks match “' + esc(q) + '”.</div>';
+          searchResults.classList.add("open");
+          Array.prototype.forEach.call(searchResults.querySelectorAll(".search-result"), function (b) {
+            b.addEventListener("click", function () {
+              searchResults.classList.remove("open"); searchbar.classList.remove("open"); searchInput.value = "";
+              openEditor(b.getAttribute("data-id"));
+            });
+          });
+        });
+
+        /* ---------- menu: download / export / import / guide ---------- */
+        var menu = $("menu");
+        $("menuBtn").addEventListener("click", function (e) { e.stopPropagation(); menu.classList.toggle("open"); });
+        document.addEventListener("click", function (e) { if (!menu.contains(e.target)) menu.classList.remove("open"); });
+
+        function downloadFile() {
+          var clone = document.documentElement.cloneNode(true);
+          var grid = clone.querySelector("#weekGrid"); if (grid) grid.innerHTML = "";
+          var mg = clone.querySelector("#monthGrid"); if (mg) mg.innerHTML = "";
+          var tabs = clone.querySelector("#dayTabs"); if (tabs) tabs.innerHTML = "";
+          var sr = clone.querySelector("#searchResults"); if (sr) { sr.innerHTML = ""; sr.classList.remove("open"); }
+          var sb = clone.querySelector("#searchbar"); if (sb) sb.classList.remove("open");
+          var g = clone.querySelector("#guide"); if (g) g.classList.remove("open");
+          var ov = clone.querySelector("#overlay"); if (ov) ov.classList.remove("open");
+          var html = "<!doctype html>\n<html lang=\"en\">" + clone.innerHTML + "</html>";
+          var blob = new Blob([html], { type: "text/html" });
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob); a.download = "weekly-planner.html";
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+          toast("weekly-planner.html downloaded — ekhon hosting e tolo");
+        }
+        function exportTasks() {
+          var blob = new Blob([JSON.stringify(tasks, null, 2)], { type: "application/json" });
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob); a.download = "planner-backup-" + todayStr() + ".json";
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+          toast("Backup downloaded");
+        }
+        $("menuDownload").addEventListener("click", function () { menu.classList.remove("open"); downloadFile(); });
+        $("guideDownload").addEventListener("click", downloadFile);
+        $("menuExport").addEventListener("click", function () { menu.classList.remove("open"); exportTasks(); });
+        $("menuGuide").addEventListener("click", function () { menu.classList.remove("open"); setView("guide"); window.scrollTo(0, 0); guideEl.scrollTop = 0; });
+        $("guideBtn").addEventListener("click", function () { setView("guide"); window.scrollTo(0, 0); guideEl.scrollTop = 0; });
+        $("guideBack").addEventListener("click", function () { setView("week"); });
+        $("importFile").addEventListener("change", function (e) {
+          var file = e.target.files[0]; if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            try {
+              var data = JSON.parse(reader.result);
+              if (!Array.isArray(data)) throw new Error("bad");
+              tasks = data; save(); renderCurrent(); toast("Tasks imported — " + data.length + " tasks");
+            } catch (err) { toast("Import failed — file ta thik nai"); }
+          };
+          reader.readAsText(file);
+          e.target.value = "";
+          menu.classList.remove("open");
+        });
+
+        /* ---------- init ---------- */
+        if (!load()) seed();
+        rollOver();
+        setView("week");
+      })();
+    </script>
+  </body>
+</html>
